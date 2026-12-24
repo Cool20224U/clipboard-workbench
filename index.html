@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clipboard Workbench</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--text:#172033;--muted:#65708a;--line:#dce3ef;--blue:#1667d9;--blue2:#0e52b5;--danger:#c83434;--shadow:0 8px 28px rgba(26,45,78,.08)}
+*{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1180px;margin:auto;padding:24px}.head{display:flex;justify-content:space-between;gap:16px;align-items:end;margin-bottom:18px}.head h1{margin:0;font-size:28px}.sub{color:var(--muted);margin-top:5px}.badge{background:#e9f2ff;color:var(--blue2);padding:7px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:16px;box-shadow:var(--shadow)}h2{font-size:14px;margin:0 0 10px;color:#34405a;text-transform:uppercase;letter-spacing:.05em}textarea{width:100%;min-height:310px;resize:vertical;border:1px solid var(--line);border-radius:11px;padding:13px;font:14px/1.5 Consolas,monospace;color:var(--text);background:#fbfcfe;outline:none}textarea:focus,input:focus{border-color:#6da7ef;box-shadow:0 0 0 3px rgba(22,103,217,.1)}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:16px}.section{grid-column:1/-1;color:var(--muted);font-size:12px;font-weight:700;margin-top:7px;text-transform:uppercase}.btn{border:1px solid var(--line);background:white;color:#27334c;padding:10px 9px;border-radius:9px;cursor:pointer;font-weight:600;font-size:12px}.btn:hover{border-color:#9cbbe3;background:#f7faff}.primary{background:var(--blue);border-color:var(--blue);color:white}.primary:hover{background:var(--blue2)}.danger{color:var(--danger)}
+.filter{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:12px}.filter input{border:1px solid var(--line);border-radius:9px;padding:10px;min-width:0}.footerbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.stats{margin-left:auto;color:var(--muted);font-size:12px}.notice{margin-top:14px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.tools{grid-template-columns:repeat(2,1fr)}.head{align-items:start;flex-direction:column}.filter{grid-template-columns:1fr 1fr}.filter input{grid-column:1/-1}.stats{width:100%;margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <div class="head"><div><h1>Clipboard Workbench</h1><div class="sub">Extract, clean and format messy clipboard data. Everything runs locally in your browser.</div></div><span class="badge">LOCAL • NO UPLOAD</span></div>
+ <div class="grid">
+  <section class="card"><h2>Input</h2><textarea id="input" placeholder="Paste emails, websites, contact lists, copied directory data, quotation text, etc..."></textarea><div class="footerbar"><button class="btn" onclick="pasteText()">Paste</button><button class="btn danger" onclick="clearAll()">Clear all</button><span class="stats" id="inputStats">0 chars • 0 lines</span></div></section>
+  <section class="card"><h2>Result</h2><textarea id="output" placeholder="Your processed result appears here..."></textarea><div class="footerbar"><button class="btn primary" onclick="copyResult()">Copy result</button><button class="btn" onclick="downloadFile('txt')">Download TXT</button><button class="btn" onclick="downloadFile('csv')">Download CSV</button><span class="stats" id="outputStats">0 items</span></div></section>
+ </div>
+ <section class="card" style="margin-top:16px"><div class="tools">
+  <div class="section">Extract</div>
+  <button class="btn" onclick="extractEmails()">Emails</button><button class="btn" onclick="extractPhones()">Phone numbers</button><button class="btn" onclick="extractUrls()">URLs</button><button class="btn" onclick="extractDomains()">Domains</button>
+  <button class="btn" onclick="extractNumbers()">Numbers / prices</button><button class="btn" onclick="extractIPs()">IP addresses</button><button class="btn" onclick="emailDomains()">Email + domain</button><button class="btn" onclick="useInput()">Input → Result</button>
+  <div class="section">Clean</div>
+  <button class="btn" onclick="uniqueLines()">Remove duplicates</button><button class="btn" onclick="removeBlanks()">Remove blank lines</button><button class="btn" onclick="trimLines()">Trim spaces</button><button class="btn" onclick="collapseSpaces()">Duplicate spaces</button>
+  <button class="btn" onclick="removeSpecial()">Special characters</button>
+  <div class="section">Format</div>
+  <button class="btn" onclick="sortLines(1)">Sort A → Z</button><button class="btn" onclick="sortLines(-1)">Sort Z → A</button><button class="btn" onclick="changeCase('lower')">lowercase</button><button class="btn" onclick="changeCase('upper')">UPPERCASE</button>
+  <button class="btn" onclick="changeCase('title')">Title Case</button><button class="btn" onclick="joinWith(', ')">Comma separated</button><button class="btn" onclick="joinWith('; ')">Semicolon separated</button><button class="btn" onclick="numberLines()">Number lines</button>
+ </div>
+ <div class="filter"><input id="filterText" placeholder="Word, domain or phrase, e.g. example.com"><button class="btn" onclick="filterLines(true)">Keep matching</button><button class="btn" onclick="filterLines(false)">Remove matching</button></div>
+ </section>
+ <div class="notice">Tip: processing uses the Result box when it contains text; otherwise it uses Input. This lets you chain multiple actions.</div>
+</div>
+<script>
+const $=id=>document.getElementById(id), input=$('input'), output=$('output');
+function source(){return output.value.trim()?output.value:input.value} function lines(){return source().split(/\r?\n/)} function set(v){output.value=Array.isArray(v)?v.join('\n'):v;stats()}
+function stats(){const il=input.value?input.value.split(/\r?\n/).length:0,ol=output.value?output.value.split(/\r?\n/).filter(x=>x.trim()).length:0;$('inputStats').textContent=`${input.value.length} chars • ${il} lines`;$('outputStats').textContent=`${ol} items`}
+input.addEventListener('input',stats);output.addEventListener('input',stats);
+async function pasteText(){try{input.value=await navigator.clipboard.readText();stats()}catch(e){alert('Browser blocked clipboard access. Paste with Ctrl+V instead.')}}
+function useInput(){set(input.value)} function clearAll(){input.value=''; output.value=''; $('filterText').value='';stats()}
+function uniq(a){return [...new Set(a.filter(Boolean))]}
+function extractEmails(){set(uniq((source().match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]).map(x=>x.toLowerCase())))}
+function extractPhones(){set(uniq((source().match(/(?:\+?\d[\d\s().-]{6,}\d)/g)||[]).map(x=>x.trim())))}
+function extractUrls(){set(uniq(source().match(/https?:\/\/[^\s<>'"\])}]+/gi)||[]))}
+function extractDomains(){let a=[];(source().match(/(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi)||[]).forEach(x=>{try{let y=x.startsWith('http')?x:'https://'+x;a.push(new URL(y).hostname.replace(/^www\./,''))}catch(e){}});set(uniq(a.map(x=>x.toLowerCase())))}
+function extractNumbers(){set(uniq(source().match(/(?:AED|SAR|USD|\$)?\s*[-+]?\d[\d,]*(?:\.\d+)?/gi)||[]))}
+function extractIPs(){set(uniq(source().match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)||[]))}
+function emailDomains(){let e=uniq((source().match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[]).map(x=>x.toLowerCase()));set(e.map(x=>x+'\t'+x.split('@')[1]))}
+function uniqueLines(){set(uniq(lines().map(x=>x.trim())))} function removeBlanks(){set(lines().filter(x=>x.trim()))} function trimLines(){set(lines().map(x=>x.trim()))} function collapseSpaces(){set(lines().map(x=>x.replace(/[ \t]+/g,' ').trim()))}
+function removeSpecial(){set(source().replace(/[^\p{L}\p{N}@._+\-:/,;\s]/gu,''))} function sortLines(d){set(lines().filter(x=>x.trim()).sort((a,b)=>a.localeCompare(b)*d))}
+function changeCase(t){let s=source();if(t==='lower')s=s.toLowerCase();else if(t==='upper')s=s.toUpperCase();else s=s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());set(s)}
+function joinWith(sep){set(lines().map(x=>x.trim()).filter(Boolean).join(sep))} function numberLines(){set(lines().filter(x=>x.trim()).map((x,i)=>`${i+1}. ${x}`))}
+function filterLines(keep){let q=$('filterText').value.trim().toLowerCase();if(!q)return alert('Enter text to filter.');set(lines().filter(x=>keep?x.toLowerCase().includes(q):!x.toLowerCase().includes(q)))}
+async function copyResult(){if(!output.value)return;try{await navigator.clipboard.writeText(output.value)}catch(e){output.select();document.execCommand('copy')}}
+function downloadFile(type){let text=output.value;if(!text)return;let content=text;if(type==='csv')content=lines().filter(Boolean).map(x=>'"'+x.replace(/"/g,'""')+'"').join('\n');let blob=new Blob([content],{type:type==='csv'?'text/csv':'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='clipboard-workbench.'+type;a.click();URL.revokeObjectURL(a.href)}
+stats();
+</script>
+</body></html>
